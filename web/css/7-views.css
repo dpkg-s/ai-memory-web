@@ -380,83 +380,157 @@
 }
 
 /* ---------------------------------------------------------------------------
- * 17c-2. 概览页「主内容铺满视口高度」（2026-10-14，已落地方案 C · 末卡吸底）
- *   病征（CDP 实测 1440x900）：`.main` 已铺满（88→870），但 `.grid.ov` 只有内容
- *   自然高 559px ⇒ 底部悬空 223px（28.5% 视口高）；右栏靠 align-items:stretch
- *   只能跟着这 559px 走，整页看着「没画满」。
- *   治法：网格最小高钉到「视口 − 顶栏 − 面包屑 − 状态栏」，主区改纵向 flex、
- *   末张卡 margin-top:auto 吸底 ⇒ 右栏随之吃满，卡片本身保持自然高度。
- *   ① `:has(.grid.ov)` 把作用域限定在概览页，记忆库/调试台/配置页零影响；
- *   ② 用 min-height 而非 height：内容超长仍走页面滚动，不裁切；
- *   ③ max(0px, …) 兜住极矮视口算出的负值（负 min-height 本就无效，这里显式化）。
- *   复验：`_v3_ov_fill_probe.py`（判据 gapGrid2Sb ≤ 4px）。
+ * 17c-2. 概览页「整页锁视口 + 分布卡组吃余量」（2026-12-22 方案 A 重做）
+ *   历史：§17c-2/§17c-3 曾用 `.grid.ov { min-height }` 只做「首尾贴边」，
+ *   2026-10-29 又叠了 `27vh` / `clamp` / `align-items:start` 等逐项特判，
+ *   2026-11-13 再补 §31 的 flex 链。现按主人选定的**方案 A**统一为一条链：
+ *     · 桌面 ≥1025px：`.shell-main` 定高 100vh、`main` / `.page` / `.grid.ov`
+ *       逐级 `flex:1 1 0 + min-height:0`，整页不滚；
+ *     · 分布卡组 `.grid.two` = 2×2 等分（`minmax(0,1fr)`），四张卡撑满格子，
+ *       `.card-body` 内容超出时卡内纵向滚动；
+ *     · 统计卡 / 热门标签保持自然高度（`flex:0 0 auto`）；
+ *     · 右栏「最近更新」随行拉满：卡头固定、日历区固定、条目区 `flex:1 1 0`
+ *       吃余量并内滚（`.ide-panel-body` 本身 `overflow:hidden`，不整块滚）；
+ *     · ≤1024px 放掉锁高，回到自然高度 + 整页滚动（平板/手机档单列或两列）。
+ *   ⚠️ `.ov-main > .card { height:auto }` 仍必须写：全局 `.card { height:100% }`
+ *      在 `.ov-main` 这个 flex column 里会被解析成「占满父容器」，抢走分布卡组的余量。
+ *   ⚠️ 断点 1025 与 §17c-5b 的统计卡容器查询、8-responsive §20 平板档对齐。
  * ------------------------------------------------------------------------- */
-.page:has(.grid.ov) .grid.ov {
-  min-height: max(
-    0px,
-    calc(100vh - var(--topbar-h) - var(--crumbs-h) - var(--statusbar-h))
-  );
+@media (min-width: 1025px) {
+  /* 壳层定高：整页不再长于视口，溢出全部下推给各列内部消化（沿用 §31 口径）。 */
+  .shell-main:has(.page .grid.ov) {
+    height: 100vh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .shell-main:has(.page .grid.ov) > .main {
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .page:has(.grid.ov) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .page:has(.grid.ov) .grid.ov {
+    flex: 1 1 0;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .page:has(.grid.ov) .ov-main > .grid.two {
+    flex: 1 1 0;
+    min-height: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .page:has(.grid.ov) .grid.two > .card {
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .page:has(.grid.ov) .grid.two > .card > .card-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .page:has(.grid.ov) .ov-side {
+    min-height: 0;
+  }
+
+  .page:has(.grid.ov) .ov-side > .ide-panel-body {
+    overflow: hidden;
+  }
+
+  .page:has(.grid.ov) .cal-rows {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }
 
 .page:has(.grid.ov) .ov-main {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  min-width: 0;
 }
 
-/* 末张卡与分布卡组之间留 **5px**（2026-10-14 主人指定）。
-   ⚠️ 原先写 `margin-top: auto`：§17c-3 让 `.grid.two { flex:1 1 auto }` 先吃掉全部
-   余量后，`auto` 外边距的可用空间归零 ⇒ 解析成 **0px**，两卡完全贴死（实测
-   `gapTwo2Tags = 0`，注释里写的「14 = .mt 边距」是错的）。改成显式值后无论
-   余量多少，间距恒为 5px。特异性 (0,4,0) > `.mt` (0,1,0)，稳定覆盖全局 14px。 */
+/* 统计卡固定自然高，不参与余量分配。 */
+.page:has(.grid.ov) .ov-main > .grid.stats {
+  flex: 0 0 auto;
+}
+
+/* 末张卡与分布卡组之间留 5px（2026-10-14 主人指定）。 */
 .page:has(.grid.ov) .ov-main > .ov-tags {
+  flex: 0 0 auto;
+  height: auto;
   margin-top: 5px;
 }
 
-/* ---------------------------------------------------------------------------
- * 17c-3. 概览页「卡片直接铺满剩余空白」（2026-10-14 追加。主人原话：
- *   「card 直接铺满剩下的空白」）
- *   §17c-2 只做到「首尾贴边」——223px 空白被**集中到卡片组中段一处**；本次把这
- *   段高度交给**分布图卡组**（`.grid.two`）吸收：
- *     · 统计卡与热门标签卡保持自然高度（数字卡/横排 chips 变高没有意义）；
- *     · 分布/图例卡是大面板，变高才是「面板该长的方向」。
- *   卡内**不做铺开**（2026-10-14 修订）：分布条按**自然高度从上往下**堆叠，余量
- *   作为卡片底部留白。原先那套「逐行等高」已被主人否掉，详见本节末段。
- *   ⚠️ `.ov-tags` 的上边距由 §17c-2 单独给出（现为显式 **5px**）；分布卡组无余量
- *   可分时也不会把标签卡挤到浮空。
- *   复验：`_v3_ov_fill_probe.py` 的 `gapTwo2Tags`（2026-10-14 起应恒为 **5px**）。
- * ------------------------------------------------------------------------- */
-.page:has(.grid.ov) .ov-main > .grid.two {
-  flex: 1 1 auto;
-  min-height: 0;
+.page:has(.grid.ov) .ov-main > .ov-tags > .card-body {
+  flex: 0 0 auto;
+  overflow: visible;
 }
 
-/* 🔴 根因修正（2026-10-14 实测）：全局 `.card { height: 100% }`（§10，给记忆库页
-   `.grid.lib` / `.column` 做等高用的）在 `.ov-main` 这个 flex column 里会被解释成
-   「占满父容器高」——于是 `.ov-tags` 的 base size 变成整个 782px，再被 shrink 到
-   465px，**抢走了本该给分布卡组的剩余高度**（实测：tags h=465、`.grid.two` 只长到
-   180）。这里在概览页作用域内显式还原自然高；分布卡的「填满网格行高」仍由全局
-   那 100% 提供（`.grid.two` 被拉伸 ⇒ 行高 stretch ⇒ `.card{height:100%}` 填满）。 */
+/* 🔴 全局 `.card { height:100% }` 在 `.ov-main` 的 flex column 里会被解析成
+   「占满父容器高」⇒ `.ov-tags` 的 base size 变成整列高，抢走分布卡组的余量。 */
 .page:has(.grid.ov) .ov-main > .card {
   height: auto;
 }
 
-.page:has(.grid.ov) .grid.two > .card {
-  display: flex;
-  flex-direction: column;
-}
-
-/* 🆕 2026-10-14 主人再改口：「grid two mt 里的 card 中的内容从上到下分布，不用沾满
-   平均」⇒ 撤掉此前「逐行等高」的铺开链（`.card-body` / `.tier-row` / `.tier-line`
-   三条 `flex: 1 1 auto`，逐级把余量传下去让每行平分）。
-   现状：卡片**本身**仍填满网格行高（全局 `.card { height:100% }` 未动，并排两卡
-   依然等高对齐），但卡内成员回到默认 `flex: 0 1 auto` ⇒ **按内容自然高度从上往下
-   堆**，剩余高度留成卡片底部空白。
-   取舍留档：被否掉的那版会让 3 行的「热度分层」卡每行撑到 ≈128px、8 行的「记忆
-   类型」卡每行 ≈50px —— 行高不再由内容决定，观感发空。 */
+/* 分布卡组卡内纵向 flex（分布条 / 趋势折线自适应）；滚动只在桌面锁高端开启。 */
 .page:has(.grid.ov) .grid.two > .card > .card-body {
   display: flex;
   flex-direction: column;
+  min-height: 0;
+}
+
+@media (max-width: 1024px) {
+  .page:has(.grid.ov) {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+
+  .page:has(.grid.ov) .grid.ov {
+    flex: none;
+  }
+
+  .page:has(.grid.ov) .ov-main > .grid.two {
+    flex: 0 0 auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto;
+  }
+
+  .page:has(.grid.ov) .grid.two > .card {
+    height: auto;
+    overflow: visible;
+  }
+
+  .page:has(.grid.ov) .grid.two > .card > .card-body {
+    overflow-y: visible;
+  }
+
+  .page:has(.grid.ov) .ov-side > .ide-panel-body {
+    overflow: visible;
+  }
+
+  .page:has(.grid.ov) .cal-rows {
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: visible;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -482,82 +556,11 @@
 }
 
 /* ---------------------------------------------------------------------------
- * 17c-5. 概览页「分布卡组」空间分配（2026-10-29 重做 · 方案 B：等分格位 + 卡内滚动）
- *   历史口径（2026-10-16）：行高 `auto minmax(0, 1fr)` —— 行一按内容、余量全给行二。
- *   该口径在**数据长胖之后崩了**。2026-10-29 无头实测（1440×900）：
- *     热度分层 3 行 / 记忆类型 9 行 / 项目分布 10 行 / 写入趋势折线；
- *     内容需求高 320 / 320 / 410 / 126，而 `.grid.two` 只有 513
- *     ⇒ 行二被压到 178，项目分布卡内溢出 232px；
- *     1280×800 行二 48px；1024×768 与 900×800 行二只剩 **2px**
- *     （`flex:1 1 0` 吃满剩余高度 + 行 `1fr` 没有地板值 ⇒ 有空间全给行一、
- *      没空间就把行二压成一条缝）。
- *   现口径（主人 2026-10-29 选定方案 B）：
- *     · **有空间就四格严格等分**：2×2，每格 1/4（`repeat(2, minmax(0,1fr))`）；
- *     · 内容放不下时**卡内滚动**，一行数据都不裁（`.card-body { overflow:auto }`）；
- *     · 空间真的不够时**不再硬塞**，退回自然行高 + 页面滚动 —— 这是治 2px 塌陷的
- *       唯一办法：等分只有在「装得下两行」时才成立，装不下还硬等分就是把它压死。
- *   三档（宽度和高度都参与，矮窗口同样排不下两行）：
- *     ≥1400px 且 ≥700px 高 → 2×2 等分，`.grid.two` 吃满 `.ov-main` 余量；
- *     1025–1399px          → 2 列自然行高（不参与 flex 拉伸，页面滚动）；
- *     ≤1024px              → 单列自然行高（与 ≤899 整页单列同口径，避免窄卡）。
- *   🔴 宽度分界 2026-10-30 由 1100 改为 **1024**（主人定规：桌面只分「≤1024 / ≥1025」
- *      两档，900 以上不再有第三档骨架）。原 1100 是为躲 244px 窄卡，而按现口径
- *      1025 视口的主区约 610px（实测标定值见 3-components「统计卡轨道下限」注释）
- *      ⇒ 两列各约 298px，仍在可读线以上；≤1024 沿用单列，1024×768 不受影响。
- *   ⚠️ 1400 是算出来的：`.grid.stats` 排成 1 行需主区 ≥810px（4×192+42=810），
- *      主区 = 视口 − 侧栏 252 − 右栏 312 − 各 gap ⇒ 视口 ≥1400 才稳定。
- *      低于它统计卡折成两行（123→260），留给分布卡组的高度腰斩，等分必然压死。
- *   ⚠️ `1fr` 必须写 `minmax(0, 1fr)`：裸 `1fr` 会被子项 min-content 顶破（§17d 同款坑）。
- *   ⚠️ 模板顺序决定自动摆位：热度分层 → 记忆类型 → 项目分布 → 写入趋势。
- *   ⚠️ 这里的断点与 `Dashboard.js` 的 `breakpointFlip` 数组**必须逐字符一致**，
- *      否则跨越该档时布局变了却不演 FLIP 动画。
+ * 17c-5. 概览页「分布卡组」空间分配（2026-12-22 并入 §17c-2 · 方案 A）
+ *   旧口径（2026-10-29 方案 B）在 8-responsive 里叠了 `27vh` / `align-items:start`
+ *   / `cal-rows` 的多层 clamp；方案 A 改为「锁 100vh + 四卡 1fr 等分 + 卡内滚动
+ *   + 右栏条目区吃余量」，原有逐项特判已全部删除。
  * ------------------------------------------------------------------------- */
-@media (min-width: 1400px) and (min-height: 700px) {
-  .page:has(.grid.ov) .grid.two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(0, 1fr));
-  }
-
-  /* 等分档才让本项吃「剩余空间」：flex 基准设 0，自己的内容高不计入父级固有尺寸
-     （§17c-3 已给 min-height:0，缺它子项 min-content 仍会顶破）。 */
-  .page:has(.grid.ov) .ov-main > .grid.two {
-    flex: 1 1 0;
-  }
-}
-
-@media (min-width: 1025px) and (max-width: 1399px) {
-  .page:has(.grid.ov) .grid.two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto auto;
-  }
-
-  /* 自然行高档：不拉伸。否则 `.ov-main` 是 flex column，余量会被硬塞进来再压回去，
-     又回到「行二几十像素」的老毛病。 */
-  .page:has(.grid.ov) .ov-main > .grid.two {
-    flex: 0 0 auto;
-  }
-}
-
-@media (max-width: 1024px) {
-  .page:has(.grid.ov) .grid.two {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto;
-  }
-
-  .page:has(.grid.ov) .ov-main > .grid.two {
-    flex: 0 0 auto;
-  }
-}
-
-/* 卡内滚动兜底（方案 B 的核心）：只有 ≥1025px 的等分/两列档才可能出现溢出；
-   窄档走自然行高，内容本来就放得下，不需要滚动容器。
-   `overscroll-behavior: contain`：卡内滚到底不要把整页一起带下去。 */
-@media (min-width: 1025px) {
-  .page:has(.grid.ov) .grid.two > .card > .card-body {
-    overflow: auto;
-    overscroll-behavior: contain;
-  }
-}
 
 /* ---------------------------------------------------------------------------
  * 17c-5b. 统计卡「永远不出现 3 列」（2026-10-29）
@@ -594,47 +597,21 @@
 }
 
 /* ---------------------------------------------------------------------------
- * 17c-6. 「分布卡组」的**等数据骨架**（2026-10-16，主人追加：
- *   「等他数据进来后再渲染」）
- *   病征：`.grid.two` 的四张卡是**随页面挂载**立刻入场的，而它们的数据要等
- *   `/api/overview` + `/api/activity`（boot 里是 about → health → 之后才并发）
- *   ⇒ 慢/冷启动时的轨迹是「四张空卡先升起来 → 数据再'啪'地填进去」，
- *     而且「写入趋势」还会先闪一下「近 14 天没有更新」的空态。
- *   治法：数据未到只画 4 块骨架；数据到位（或该接口报错，见 `Dashboard.twoReady`）
- *   才挂载真卡 ⇒ 四卡入场 + 卡内分布条/折线揭幕**全部与数据同帧开始**。
- *   🔴 高度必须与真卡**逐像素对齐**，否则数据到达时整块跳版。
- *     2026-10-29 起行高口径改为「有空间就四格等分」（§17c-5），于是骨架也跟着变：
- *     · 等分档（≥1400 且 ≥700 高）四块都写 `height:100%`，各自吃所在行的 1fr，
- *       **天然**等于真卡高 —— 不再需要「行一 292px」这种会随内容变化的魔数；
- *     · 两列自然行高档没有轨道可依，只能给 `min-height` 占位（对不齐是已知取舍，
- *       那一档真卡高度由内容决定、骨架没有内容可量）。
- *   ⚠️ 骨架**不带** `.card` 类：`.grid.two > .card` 挂着 riseIn 入场规则，
- *      带上就等于骨架自己先演一遍、真卡再演一遍（那是方案 C 的「两段动画」）。
- *   ⚠️ 两个骨架断点必须与 §17c-5 的档位**逐条对齐**（1400/700 与 1025–1399），
- *      否则会出现「骨架按等分排、真卡按自然高排」的错位。
- *   ⚠️ 由 `_v3_ov_two_skel_probe.py` 守护：骨架态与数据态的**行一高度必须相等**、
- *      容器高差 ≤2px（照抄 `.stat-skel` 的守护口径）。
+ * 17c-6. 「分布卡组」的**等数据骨架**（2026-10-16）
+ *   数据未到只画 4 块骨架；数据到位（或接口报错，见 `Dashboard.twoReady`）才挂载真卡。
+ *   方案 A 下桌面 ≥1025 的 `.grid.two` 是 2×2 等分 ⇒ 骨架作为 grid 子项被 stretch
+ *   到格子高，天然与真卡等高；≤1024 自然行高档给 240px 占位。
+ *   ⚠️ 骨架**不带** `.card` 类：`.grid.two > .card` 挂着 riseIn 入场规则。
  * ------------------------------------------------------------------------- */
 .grid.two > .two-skel {
   border-radius: var(--r-lg);
-  min-height: 120px;
+  min-height: 240px;
 }
 
-/* 等分档：四块骨架都吃 `minmax(0,1fr)` 的 1/4，天然与真卡等高（2026-10-29）。
-   ⚠️ 原实现给前两块钉死 292px、后两块 100%——那是「行一 auto + 行二 1fr」口径下
-   的补偿值；现在两行等分，还留着就会让骨架态比真卡态矮一截、数据到达时跳版。 */
-@media (min-width: 1400px) and (min-height: 700px) {
+@media (min-width: 1025px) {
   .grid.two > .two-skel {
     height: 100%;
     min-height: 0;
-  }
-}
-
-/* 两列自然行高档：真卡是内容高（≈320 / 410），骨架没有内容可量，只能给个体面
-   的占位高。这里**不追求逐像素对齐**（它们对不上），只保证不塌成一条缝。 */
-@media (min-width: 1025px) and (max-width: 1399px) {
-  .grid.two > .two-skel {
-    min-height: 240px;
   }
 }
 
@@ -1073,35 +1050,20 @@ svg.trend {
 }
 
 /* 选中日条目：沿用终端口径行（.ide-rows），只加一道分隔线。
-   滚动约束（2026-10-15，主人原话：「下面的显示内容添加滚动条」）：
-   ① `flex: 1 1 0`（basis **0**，非 auto）—— 让条目区只吃面板**剩余**空间，
-      不再按内容自然高参与分配，条目再多也撑不高本卡；
-   ② `max-height: 300px` 是必须的兜底：`.grid.ov` 用的是 **min-height**（§17c-2），
-      左主区内容一旦超过视口高就把整行撑高、右栏随之 stretch 变高，此时面板
-      「永远够高」⇒ 条目区永不溢出 ⇒ 滚动条落到了**整页**上。显式上限把溢出
-      收回到本区内部；约合 13 行终端口径条目；
-   ③ `min-height: 96px`（而非 0）—— 纯 0 会让 `min-height:0` 解掉最小内容高的同时，
-      在矮视口/单列模式下把条目区一路压成一条缝（实测 860x760 下仅剩 13px）；
-      96px 约合 4 行，再配合下面 `:has(.cal-grid)` 的面板兜底滚动。 */
+   方案 A（2026-12-22）：桌面 ≥1025 下条目区 `flex:1 1 0` 吃面板余量并内滚，
+   面板本体 `overflow:hidden`；≤1024 放开为自然高度、整页滚动（见 §17c-2）。 */
 .cal-rows {
   flex: 1 1 0;
-  min-height: 96px;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   margin-top: 6px;
   border-top: 1px solid var(--border-soft);
 }
 
-/* 兜底滚动（2026-10-15）：单列模式（§18 ≤899px）下右栏摊成全宽、面板高度骤降，
-   `nav + week + grid(218px) + sum` 已吃掉约 291px —— 只剩十几像素给条目区，
-   12 条条目会被压成一条看不见的缝。`.ide-panel` 是 overflow:hidden，超出即**裁掉**。
-   两条约束配合：`.cal-rows` 的 `min-height:96px`（约 4 行）保住下限，本行再让
-   面板主体可滚，把溢出降级成「整块可滚」而不是「静默裁切」。
-   ⚠️ 用 `:has(.cal-grid)` 限定在概览页 —— `.ide-panel-body` 同时被
-   ConsolePage 的日志检查器复用，直接改通用类会波及调试台。
-   大屏下面板内容不溢出，此规则不触发，无副作用。 */
-.page:has(.cal-grid) .ide-panel-body {
-  overflow-y: auto;
+/* 卡片头固定（方案 A）：右栏卡头与日历区固定，只有条目区滚动。 */
+.page:has(.cal-grid) .ide-panel-head {
+  flex: 0 0 auto;
 }
 
 /* 条目行左右内边距与日历色块区对齐（2026-10-15 第五轮）。

@@ -1,6 +1,5 @@
 import { computed, nextTick } from "../../vendor/vue.esm-browser.prod.js";
 import { RECENT_DAYS, loadTools } from "../core/data.js";
-import { breakpointFlip } from "../core/flip.js";
 import { go } from "../core/router.js";
 import { S } from "../core/store.js";
 import { sectionRows, typeZh } from "../core/util.js";
@@ -377,41 +376,10 @@ var Dashboard = {
       if (!this.calInit && this.act.total) this.calReset();
     },
   },
-  mounted: function () {
-    if (this.act.total) this.calReset();
-    /* 断点跨越的布局 FLIP（2026-10-20，落地《GSAP 断点 Flip 施工手册》）。
-       目标 = 概览页三组会跨越断点换位的盒子：统计卡 / 分布卡组 / 右栏日历。
-       🔴 选择器必须只命中「断点前后同一批 DOM」：这三组都是 v-for / 静态节点，
-          不随断点增删；只有「骨架 ↔ 真卡」那一步是 v-if 换节点 ——
-          骨架态抓到 0 个目标，flip.js 会存 null 并退化成硬切，正是预期。
-       🔴 2026-10-29 断点表随 §17c-5 重排（与 7-views.css 逐字符一致）：
-          1399 / 1024 是「分布卡组」的三档分界（等分 → 两列自然 → 单列），
-          899 是整页转单列，699 是**平板档（700–899）的下界**（见 8-responsive.css
-          §20：该档起分布卡组两列、统计卡四列），560 是窄屏收边，
-          699 的高度门槛（`max-height`）是等分档的竖向条件。
-          这几条**任意一条**跨越都要演动画，漏一条就是「布局变了、卡却硬切」。
-       🔴 2026-10-30：flip.js 已改为「自己算矩形差量 + gsap 补间 transform」，
-          不再依赖 Flip 插件，也不再给父容器钉 min-height；同时会 cancel 掉这些
-          卡身上已播完的 statReveal / riseIn（`animation … both` 会压住 inline
-          transform，那是「动画看着没播、页面却在抖」的真凶，详见 flip.js 文件头）。 */
-    this._flipOff = breakpointFlip(
-      ".grid.ov .grid.stats > *, .grid.ov .grid.two > *, .grid.ov > .ov-side",
-      [
-        "(max-width: 1399px)",
-        "(max-width: 1024px)",
-        "(max-width: 899px)",
-        "(max-width: 699px)",
-        "(max-width: 560px)",
-        "(max-height: 699px)",
-      ],
-    );
-  },
-  beforeUnmount: function () {
-    /* 组件卸载必须拆干净：sampler 的 interval、mq 监听、rAF、进行中的 tween
-       全在这里回收。漏一样就是一整套「切换到别的页面还在后台每 150ms 量 rect」。
-       （手册 §5-8 StrictMode 那条讲的就是这件事。） */
-    if (this._flipOff) this._flipOff();
-  },
+  /* 2026-12-22 方案 A：移除 Dashboard 上的 breakpointFlip 注册。
+     原因：flip.js 只挂 matchMedia change（= 窗口缩放跨越断点）触发，小窗→全屏
+     时会按窄屏旧坐标补间 0.46s，卡片在那一瞬滑过侧栏（主人截图报障）。
+     页面入场动画（statReveal / riseIn）与真实页面切换过渡不受影响。 */
   methods: {
     /* 默认落点：先看今天；今天没更新就落到**最近有更新的一天**（keys 升序取末位），
        并把那个月翻出来 —— 打开概览就该直接看到「最近发生了什么」。 */

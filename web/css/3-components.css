@@ -61,6 +61,14 @@
 }
 
 .card {
+  /* 方案 A（2026-12-22）：全局卡片 = 纵向弹性容器。
+     · 卡头固定（.card-head flex:0 0 auto），.card-body 吃余高（8-responsive §19 已给
+       flex:1 1 auto + min-height:0；这里补上「父级是 flex 容器」这个前提）；
+     · 卡片仍保留 height:100%，网格/弹性布局里被拉伸时填满所在格位；
+     · 具体页面的卡内滚动由各自作用域决定（概览分布卡 / 右栏条目区）。 */
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   height: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -88,6 +96,7 @@
 }
 
 .card-head {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 10px;
