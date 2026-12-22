@@ -17,7 +17,7 @@
 
 | 仓 | 职责 | 适用场景 |
 | --- | --- | --- |
-| MCP 服务端 / 安装器 | [ai-memory-template](https://github.com/dpkg-s/ai-memory-template) | 装服务端、调 `memory.toml`、查 25 个工具的签名 |
+| MCP 服务端 / 安装器 | [ai-memory-template](https://github.com/dpkg-s/ai-memory-template) | 装服务端、调 `memory.toml`、查 27 个工具的签名 |
 | **Web 控制台**（本仓） | 浏览器界面 + Starlette 后端 | 想在浏览器里看记忆库、调工具、改阈值 |
 | 容器与编排 | [ai-memory-docker](https://github.com/dpkg-s/ai-memory-docker) | 想一条 `docker compose up` 跑全套（含默认账号） |
 
