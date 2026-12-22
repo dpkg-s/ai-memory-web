@@ -274,6 +274,36 @@ check("B main.js 以 ESM 具名导入 Vue（非 global 构建）",
       "../vendor/vue.esm-browser.prod.js" in _main
       and "{ createApp" in _main, "")
 
+# B 审核页（2026-12-22，主人选型 B + 弹窗提醒）：新页不是只加一个文件 ——
+#   入口、路由权限、懒加载注册、提醒接线、数据通道五处缺一不可，逐条守卫。
+_rev_js = (_static / "js" / "features" / "review.js").read_text(encoding="utf-8")
+_rev_page = (_static / "js" / "views" / "ReviewPage.js").read_text(encoding="utf-8")
+_rev_root = (_static / "js" / "views" / "Root.js").read_text(encoding="utf-8")
+_rev_router = (_static / "js" / "core" / "router.js").read_text(encoding="utf-8")
+_rev_main = (_static / "js" / "main.js").read_text(encoding="utf-8")
+check("B review 页组件与数据面文件存在",
+      len(_rev_page) > 2000 and len(_rev_js) > 1500, "")
+check("B review 路由在 PAGES 中且只对 admin 开放",
+      '"review"' in _rev_router.split("var PAGES")[1].split(";")[0]
+      and 'review: ["admin"]' in _rev_router, "")
+check("B Root 导航含审核页 + 待审圆点 + 弹窗提醒接线",
+      '{ id: "review", label: "审核", icon: "inbox"' in _rev_root
+      and "S.review.pending" in _rev_root
+      and "startReviewWatch()" in _rev_root
+      and "<review-page" in _rev_root, "")
+check("B main.js 懒加载注册 review-page",
+      'id: "review"' in _rev_main
+      and 'import("./views/ReviewPage.js")' in _rev_main
+      and '["review-page", lazyView("review")]' in _rev_main, "")
+check("B review.js 经 /api/call 调 memory_review 并轮询提醒",
+      'tool: "memory_review"' in _rev_js
+      and "remindTick" in _rev_js
+      and "setInterval(remindTick, 60000)" in _rev_js
+      and "toast(" in _rev_js, "")
+check("B 命令面板含审核页入口（经 pageAllowed 裁剪）",
+      '{ id: "review", label: "审核", icon: "inbox"' in
+      (_static / "js" / "components" / "CommandPalette.js").read_text(encoding="utf-8"), "")
+
 # =====================================================================
 section("C 分层：控制台不得把 server 拉进内存")
 check("C1 import web_console 后 sys.modules 里没有 server",

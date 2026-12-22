@@ -5,6 +5,7 @@ import { go, pageAllowed, readHash, syncNavInd, syncTabInd } from "../core/route
 import { S, closeConfirm, dismiss, toast } from "../core/store.js";
 import { loadThresholds } from "../features/settings.js";
 import { autoCheckUpdates, pendingCount } from "../features/update.js";
+import { startReviewWatch } from "../features/review.js";
 import { dressPanel } from "../core/lg.js";
 import { mountRailLens } from "../core/lens.js";
 
@@ -15,6 +16,9 @@ var NAV = [
   { id: "dashboard", label: "概览", icon: "grid", key: "1" },
   { id: "console", label: "调试台", icon: "terminal", key: "2" },
   { id: "library", label: "记忆库", icon: "book", key: "3" },
+  /* 入库审核（2026-12-22，主人选型 B）：独立页 + 新待审弹窗提醒。
+     无快捷键（key 留空）：不挤占既有 1–6 映射，模板里 nav-kbd 已按 n.key 条件渲染。 */
+  { id: "review", label: "审核", icon: "inbox", key: "" },
   /* 日志（2026-11-05）：访问日志 + FNS 同步日志共用一条时间轴。
      位置放在「记忆库」与「访问控制」之间 —— 它读的是这两个模块的下游事实
      （谁读过库、同步动过哪条），排在一起更顺。 */
@@ -26,6 +30,7 @@ var PAGE_TITLES = {
   dashboard: "概览",
   console: "调试台",
   library: "记忆库",
+  review: "审核",
   logs: "日志",
   access: "访问控制",
   settings: "配置",
@@ -34,6 +39,7 @@ var PAGE_SUBS = {
   dashboard: "健康度与最近动态",
   console: "直接调用 MCP 工具",
   library: "浏览与检索条目",
+  review: "入库审核队列 · 例外处理",
   logs: "访问日志 · FNS 同步",
   access: "账号 · 令牌 · 权限",
   settings: "连接 · 阈值 · 同步",
@@ -322,6 +328,8 @@ var Root = {
     /* 进 web 就检测一次更新（不阻塞首屏、失败静默）。有更新时
        toast 提示一次 + 侧栏「配置」上留一个圆点，直到更新完/再检测为最新。 */
     autoCheckUpdates();
+    /* 入库审核提醒（2026-12-22）：有待审例外时弹 toast + 侧栏圆点，60s 轮询。 */
+    startReviewWatch();
     if (S.page === "console") loadTools();
     if (S.page === "settings") loadThresholds();
     /* 首帧落位不带动画（不走 hashchange 分支） */
@@ -356,9 +364,11 @@ var Root = {
     "        :title=\"n.label + '（' + n.key + '）'\" :aria-label=\"n.label\" @click=\"go(n.id)\">" +
     '        <span class="nav-icon" v-html="svg(n.icon)"></span>' +
     '        <span class="nav-label">{{ n.label }}</span>' +
-    '        <span class="nav-kbd">{{ n.key }}</span>' +
+    '        <span class="nav-kbd" v-if="n.key">{{ n.key }}</span>' +
     '        <span class="nav-dot" v-if="n.id===\'settings\' && pendingCount()"' +
-    "          :title=\"'有 ' + pendingCount() + ' 个目标可更新'\"></span></button>" +
+    "          :title=\"'有 ' + pendingCount() + ' 个目标可更新'\"></span>" +
+    '        <span class="nav-dot" v-if="n.id===\'review\' && S.review.pending"' +
+    "          :title=\"'有 ' + S.review.pending + ' 条待审核'\"></span></button>" +
     "    </nav>" +
     '    <div class="sidebar-foot">' +
     '      <div class="foot-line"><span>端点</span><b class="mono">{{ endpointShort }}</b></div>' +
@@ -424,6 +434,7 @@ var Root = {
     "      <dashboard v-if=\"S.page==='dashboard'\"></dashboard>" +
     "      <console-page v-else-if=\"S.page==='console' && canSee('console')\"></console-page>" +
     "      <library-page v-else-if=\"S.page==='library'\"></library-page>" +
+    "      <review-page v-else-if=\"S.page==='review' && canSee('review')\"></review-page>" +
     "      <logs-page v-else-if=\"S.page==='logs' && canSee('logs')\"></logs-page>" +
     /* 多一道 canSee：watch 的重定向要等一拍才生效，这一帧不该把整页画出来
        （哪怕只有一帧，也不该让只读账号看见「调试台」「账号」这些字样）。 */

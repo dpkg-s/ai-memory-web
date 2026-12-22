@@ -6,7 +6,7 @@ import { loadThresholds } from "../features/settings.js";
 /* ======================================================================
  * 7. hash 路由
  * ==================================================================== */
-var PAGES = ["dashboard", "console", "library", "logs", "access", "settings"];
+var PAGES = ["dashboard", "console", "library", "review", "logs", "access", "settings"];
 
 /* 页面可见性（**唯一事实源**，2026-10-26 建立）。
    ------------------------------------------------------------------
@@ -25,6 +25,9 @@ var PAGES = ["dashboard", "console", "library", "logs", "access", "settings"];
    role 后到就自动把 v-for 里被过滤掉的项补回来（2026-10-22「账号 0 个」同源）。 */
 var PAGE_ROLES = {
   console: ["admin", "operator"],
+  /* 入库审核（2026-12-22，方案 B）：memory_review 在服务端走 @_owner_gate，
+     只有 admin（对应 owner 权级）能调用；operator / viewer 入口直接裁掉。 */
+  review: ["admin"],
   access: ["admin", "operator"],
   /* 日志页只给 admin（2026-11-05）：它把访问日志（谁进过门、动过什么）与
      FNS 同步事件（哪些笔记何时上下行）放在一页 —— 两份都是侦察地图级别的

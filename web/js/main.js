@@ -95,6 +95,16 @@ var VIEWS = [
     },
   },
   {
+    id: "review",
+    label: "审核",
+    skel: { stats: 0, rows: 7, label: "审核队列加载中" },
+    load: function () {
+      return import("./views/ReviewPage.js").then(function (m) {
+        return m.ReviewPage;
+      });
+    },
+  },
+  {
     id: "logs",
     label: "日志",
     skel: { stats: 0, rows: 8, label: "日志加载中" },
@@ -266,6 +276,7 @@ Object.assign(app.config.globalProperties, {
   ["dashboard", lazyView("dashboard")],
   ["console-page", lazyView("console")],
   ["library-page", lazyView("library")],
+  ["review-page", lazyView("review")],
   ["logs-page", lazyView("logs")],
   ["access-page", lazyView("access")],
   ["settings-page", lazyView("settings")],

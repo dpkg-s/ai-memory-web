@@ -217,6 +217,29 @@ var S = reactive({
        避免 mounted / 深链 / watch 多处调用各跑一遍 git fetch。 */
     autoStarted: false,
   },
+  /* 入库审核页（2026-12-22，方案 B）。数据面 = memory_review 文本工具返回的
+     行解析结果（features/review.js），前端不重实现审核规则。
+     pending 由提醒轮询与页面刷新共同更新 ⇒ 侧栏「审核」圆点与页头计数同源。 */
+  review: {
+    loading: false,
+    loaded: false,
+    error: "",
+    mode: "",
+    items: [],
+    total: 0,
+    empty: false,
+    activeId: "",
+    detail: "",
+    detailStatus: "",
+    detailLoading: false,
+    detailError: "",
+    busy: false,
+    auditLoading: false,
+    auditLoaded: false,
+    auditError: "",
+    audit: [],
+    pending: 0,
+  },
   confirm: {
     open: false,
     title: "",
