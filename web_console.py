@@ -5,7 +5,7 @@
 ----
 给「人」用的管理界面，两件事：
 
-1. **调试台** —— 像 API 调试一样直接调用 25 个 MCP 工具（查询/检索/看图）。
+1. **调试台** —— 像 API 调试一样直接调用 29 个 MCP 工具（查询/检索/看图）。
 2. **配置面** —— FNS 同步配置 + 运行时阈值（``memory.toml``），不再靠手改文件。
 
 本模块**不是** MCP 服务端，而是 MCP 的**外部客户端**：它通过 Streamable HTTP
@@ -1600,6 +1600,11 @@ _TOOL_GROUP_OF = {
     # —— 它写盘、改变全库行为（去重阈值/热度阈值/正文预算），不是只读的报告工具；
     # 与 memory_heat_suggest 同类（都是"默认只报、可显式落盘"的调参口）。
     "memory_config": "maintain",
+    # 2026-12-22：入库审核队列（查看/批准/拒绝/合并/替代）与库后整理引擎
+    # （默认只预览报告，apply=True 才刷新索引）；同属「默认只报、可显式落盘」
+    # 的维护类入口，归「库维护」。
+    "memory_review": "maintain",
+    "memory_tidy": "maintain",
     # 生命周期与系统
     "memory_archive": "lifecycle",
     "memory_archive_old": "lifecycle",
@@ -1625,6 +1630,9 @@ WRITE_TOOLS = frozenset({
     "memory_batch_tag", "memory_batch_tier", "memory_heat_suggest",
     "memory_access_suggest",
     "memory_config", "memory_restart",
+    # 2026-12-22：memory_review 可批准/拒绝/合并/替代写库；memory_tidy 的
+    # apply=True 会刷新/重建索引 —— 只读令牌在控制台层就该提前拦住。
+    "memory_review", "memory_tidy",
 })
 
 #: GET（URL 传参）方式允许调用的工具（2026-10-27，主人要求「地址栏传参查库」）。

@@ -59,7 +59,9 @@ function attrPill(tool) {
       这是**有意为之的保守策略**，不是注解的镜像 —— 两者职责不同：
         ATTRS / attrOf   = 工具固有属性（回答「它是什么」）
         CONFIRM_TOOLS    = 前端确认门槛（回答「点下去要不要拦」）
-      关系：服务端破坏性(4) ⊂ CONFIRM_TOOLS(5)，并不矛盾。
+      关系：服务端破坏性(4) ⊂ CONFIRM_TOOLS(6)，并不矛盾。
+      memory_review（2026-12-22）：注解为非幂等（approve/reject/merge/
+      supersede 不可重复执行），不是服务端破坏性，但误点会改库状态 ⇒ 也拦。
    ⚠️ 不要再让行内徽章或分组去读本数组 —— 那正是 2026-10-14 留下的双事实源
       （`memory_batch_tier` 在「写入」组里却挂红色「写」pill，自相矛盾）。 */
 var CONFIRM_TOOLS = [
@@ -68,6 +70,7 @@ var CONFIRM_TOOLS = [
   "memory_archive_old",
   "memory_batch_tier",
   "memory_batch_tag",
+  "memory_review",
 ];
 
 function fieldsOf(tool) {
