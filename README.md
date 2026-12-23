@@ -2,7 +2,7 @@
 
 **ai-memory 记忆库的浏览器控制台 —— 前端 + 后端。**
 
-概览 / 记忆库 / 调试台 / 配置四页。前端纯静态、**零构建**（无 npm、无打包器）；后端是一个 Starlette 应用，同源托管前端并把 `/api/*` 代理到 MCP 端点。
+概览 / 调试台 / 记忆库 / 审核 / 日志 / 访问控制 / 配置七页。前端纯静态、**零构建**（无 npm、无打包器）；后端是一个 Starlette 应用，同源托管前端并把 `/api/*` 代理到 MCP 端点。
 
 [![Release](https://img.shields.io/github/v/release/dpkg-s/ai-memory-web?label=release&color=blue)](https://github.com/dpkg-s/ai-memory-web/releases/latest)
 [![Vue](https://img.shields.io/badge/Vue-3.4.38-42b883)](https://vuejs.org/)
@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | MCP 服务端 / 安装器 | [ai-memory-template](https://github.com/dpkg-s/ai-memory-template) | 装服务端、调 `memory.toml`、查 29 个工具的签名 |
 | **Web 控制台**（本仓） | 浏览器界面 + Starlette 后端 | 想在浏览器里看记忆库、调工具、改阈值 |
-| 容器与编排 | [ai-memory-docker](https://github.com/dpkg-s/ai-memory-docker) | 想一条 `docker compose up` 跑全套（含默认账号） |
+| 容器与编排 | [ai-memory-docker](https://github.com/dpkg-s/ai-memory-docker) | 想一条 `docker compose up` 跑全套（首次启动前配置登录凭据） |
 
 ## 版本对照
 
@@ -97,9 +97,9 @@ cd ai-memory-docker
 docker compose up -d --build     # ai-memory(8700) + ai-memory-web(8811)
 ```
 
-打开 <http://127.0.0.1:8811>，默认账号 `admin` / `password`（首次启动的种子，改过即失效）。
+打开 <http://127.0.0.1:8811>。**没有默认账号口令** —— 首次启动前在 `.env` 设置 `AI_MEMORY_WEB_USER` 与 `AI_MEMORY_WEB_PASSWORD_HASH`（用 `python make_password.py` 生成），详见 [ai-memory-docker](https://github.com/dpkg-s/ai-memory-docker)。
 
-镜像构建、卷布局、默认口令语义、`421 Invalid Host header` 的成因与放行、多架构与 healthcheck
+镜像构建、卷布局、登录凭据语义、`421 Invalid Host header` 的成因与放行、多架构与 healthcheck
 镜像依赖三个约定，改部署时对齐它们即可：
 
 - 入口 `serve_web.py`，监听 `AI_MEMORY_WEB_PORT`（默认 `8811`）
@@ -181,6 +181,8 @@ token 或账号登录 —— 后者等于局域网内任何人都能打开调试
 | `#/console` | 调试台 | 29 个 MCP 工具的调用台（按用途分 6 组，参数表单 + 结果面板） |
 | `#/library` | 记忆库 | 条目浏览、搜索、阅读 |
 | `#/review` | 审核 | 入库审核队列（仅管理员）：查看 / 批准 / 拒绝 / 合并 / 替代例外条目与审计；有新待审时弹窗提醒 |
+| `#/logs` | 日志 | 访问日志与 FNS 同步事件共用一个时间轴（仅管理员） |
+| `#/access` | 访问控制 | 账号与令牌管理（管理员 / 操作员）：角色、有效期与审计 |
 | `#/settings` | 配置 | 连接、阈值、FNS 同步、关于与更新 |
 
 ## 配置页 · FNS 同步
