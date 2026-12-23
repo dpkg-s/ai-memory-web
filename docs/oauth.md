@@ -95,8 +95,8 @@
 
 `ai-memory.web` 这个 logger 由 `web_console.create_app()` 的**首行**初始化
 （`_ensure_app_logging()`），不在 `serve_web.py`。原因是一条调用链事实：
-`create_app()` 有四个调用方——`serve_web.py`（生产入口）、`tests/test_oauth.py`、
-`tests/test_web.py`、`_probe_clearance_e2e.py`。后三者都**不经过 `serve_web.py`**，
+`create_app()` 有三个调用方——`serve_web.py`（生产入口）、`tests/test_oauth.py`、
+`tests/test_web.py`。后两者都**不经过 `serve_web.py`**，
 若把初始化放在入口，这些路径上日志会全丢，而丢的方式恰好是「代码里有、
 运行时没有」——正是当初这个 logger 一个 handler 都没有的那种哑炮。
 只放在入口的写法还要求插在 `config()` 之前，漏一行就丢早期日志。
