@@ -188,7 +188,7 @@ var ReviewPage = {
     },
   },
   template: `
-<div class="page">
+<div class="page rv-page">
   <div class="ac-seg" role="tablist" v-if="canUse">
     <button role="tab" :aria-selected="tab==='pending'" :class="{on:tab==='pending'}" @click="setTab('pending')">
       <span v-html="svg('inbox')"></span>待审核

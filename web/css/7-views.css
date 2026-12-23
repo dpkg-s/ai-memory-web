@@ -1933,7 +1933,11 @@ svg.trend {
   background: var(--surface-2);
   border-bottom: 1px solid var(--border);
   /* 卡头钉住：列表长了以后，左右两栏的归属必须一直可见 —— 否则往下滚十行
-     就分不清哪一栏是访问、哪一栏是同步。与记忆库三卡同一取向。 */
+     就分不清哪一栏是访问、哪一栏是同步。与记忆库三卡同一取向。
+     🔴 2026-12-23：sticky top 必须保持 0 —— `.lg-card` 是 `overflow: hidden`
+     （= 滚动容器），sticky 的参照物是它而不是 viewport。写成 88px 会把表头
+     从卡顶**下推 88px**、直接盖住第一条日志（实测 head 543 vs body 502）。
+     锁高后真正滚动的是 `.lg-body`，表头天然贴在卡顶不动（吸附）。 */
   position: sticky;
   top: 0;
   z-index: 2;
@@ -2163,3 +2167,128 @@ svg.trend {
   line-height: 1.8;
 }
 
+
+
+/* ============================================================================
+ * 审核页（2026-12-23）：整页锁视口 + 两栏铺满 + 各自内滚
+ *
+ * 主人反馈：「审核的侧边栏也有问题」。原页直接复用访问控制页的 `.ac-grid`：
+ *   · `.ac-side` 带 `position: sticky; top: 102px`（那是给访问控制页滚动用的）——
+ *     审核页右栏「条目详情」一长（memory_review show 原文）就会高出视口，
+ *     底部被粘在 102px 之后永远滚不到；
+ *   · 网格 `align-items: start` ⇒ 左右两栏各按内容高，不铺满、不等高；
+ *   · `.page` 无定高 ⇒ 整页只占内容高，底部大片留白（1440×900 实测 page 381）。
+ * 现口径（与概览页方案 A / 记忆库 §17d 同源）：
+ *   · ≥900px：`.page.rv-page` 定高 = 视口 − 顶栏 − 面包屑 − 状态栏；
+ *   · `.ac-grid` 吃满余高、`align-items: stretch`，左右两栏 `min-height:0`；
+ *   · 右栏取消 sticky（列自己滚），每张卡卡头固定（全局 `.card-head` 已
+ *     `flex:0 0 auto`）、`.card-body` 吃余高并 `overflow-y:auto` 内滚；
+ *   · ≤899px 保持原单列自然高（本段只在 ≥900 生效）。
+ * 作用域用 `.page.rv-page`（ReviewPage.js 根节点加类），**不改** `.ac-grid` /
+ * `.ac-side` 原规则 —— 访问控制页的 `.ac-side.ac-fill` 仍照旧。
+ * ========================================================================= */
+@media (min-width: 900px) {
+  .page.rv-page {
+    display: flex;
+    flex-direction: column;
+    height: max(
+      0px,
+      calc(100vh - var(--topbar-h) - var(--crumbs-h) - var(--statusbar-h))
+    );
+    min-height: 0;
+  }
+
+  .page.rv-page > .ac-seg,
+  .page.rv-page > .hint,
+  .page.rv-page > .banner {
+    flex: 0 0 auto;
+  }
+
+  .page.rv-page > .ac-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  .page.rv-page .ac-main,
+  .page.rv-page .ac-side {
+    min-height: 0;
+    position: static;
+  }
+
+  .page.rv-page .ac-main > .card,
+  .page.rv-page .ac-side > .card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .page.rv-page .ac-main > .card > .card-body,
+  .page.rv-page .ac-side > .card > .card-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* ============================================================================
+ * 日志页（2026-12-23）：整页锁视口 +「card-body 固定 + 吸附」
+ *
+ * 主人反馈：「日志的 card-body 固定 + 吸附」。原日志页整页高 = 内容高：
+ *   · 1440×900 实测 `.page` 489px、日志卡 279px，底部空出约 290px；
+ *   · `.lg-body`（本卡的卡体）不滚，内容一多就推着整页滚；表头 `.lg-head`
+ *     的 `sticky top:0` 会钻到 sticky 顶栏/面包屑下面被遮住。
+ * 现口径（≥900px）：
+ *   · `.page:has(.lg-card)` 定高 = 视口 − 顶栏 − 面包屑 − 状态栏；
+ *   · 工具条卡按内容高（上限 45%，超出内滚）；
+ *   · 日志卡吃满余高；卡头（时间轴表头 `.lg-head`）固定/吸附在卡顶；
+ *   · `.lg-body` 吃余高并内部滚动（card-body 固定 + 内滚）；
+ *   · `.lg-foot` 固定在卡底；
+ *   · ≤899px 保持原来的自然高 + 整页滚动（本段只在 ≥900 生效）。
+ * ========================================================================= */
+@media (min-width: 900px) {
+  .page:has(.lg-card) {
+    display: flex;
+    flex-direction: column;
+    height: max(
+      0px,
+      calc(100vh - var(--topbar-h) - var(--crumbs-h) - var(--statusbar-h))
+    );
+    min-height: 0;
+  }
+
+  .page:has(.lg-card) > .lg-toolbar {
+    /* height:auto 必须写：全局 `.card { height: 100% }` 在定高 flex 容器里会
+       把工具条卡按整页高解析，再被 max-height 截成 45%（实测 1440 下 352px
+       大片空白）—— 与 §17d `.page:has(.grid.lib) > .card` 同一个坑。 */
+    flex: 0 0 auto;
+    height: auto;
+    max-height: 45%;
+    overflow: auto;
+  }
+
+  .page:has(.lg-card) > .lg-card {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .page:has(.lg-card) .lg-head {
+    flex: 0 0 auto;
+  }
+
+  .page:has(.lg-card) .lg-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .page:has(.lg-card) .lg-foot {
+    flex: 0 0 auto;
+  }
+}
