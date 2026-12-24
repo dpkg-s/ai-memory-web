@@ -7,7 +7,7 @@
 [![Release](https://img.shields.io/github/v/release/dpkg-s/ai-memory-web?label=release&color=blue)](https://github.com/dpkg-s/ai-memory-web/releases/latest)
 [![Vue](https://img.shields.io/badge/Vue-3.4.38-42b883)](https://vuejs.org/)
 [![Frontend](https://img.shields.io/badge/build-none-blue)]()
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MITNC-NC-1.0](https://img.shields.io/badge/License-MITNC--NC--1.0-orange.svg)](LICENSE)
 
 ---
 
@@ -264,4 +264,6 @@ FNS 的业务失败同样是 HTTP 200 + `code != 1`，所以「测试」按钮�
 
 ## 许可
 
-MIT © 2026 dpkg-s
+[**MITNC-NC-1.0**（MIT + NO CLAUDE + NonCommercial）](LICENSE) © 2026 dpkg-s
+
+仅限**非商业用途**（个人、学术研究、教学、非营利组织）；禁止售卖、企业内部业务使用，以及用于商业 AI 训练/评测。同时排除 Anthropic 及其关联方与 Claude 等产品使用本作品。本许可不是 OSI 认证的开源许可证，属于源码可用（source-available）许可。
